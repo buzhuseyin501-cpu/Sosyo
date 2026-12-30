@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sosyo — Akış, Reels & Jeton</title>
+  <style>
+    :root {
+      --bg: #0c0e14;
+      --panel: #151924;
+      --panel-2: #1d2333;
+      --text: #f3f5fa;
+      --muted: #9aa3b8;
+      --accent: #ff4d6d;
+      --gold: #f5b942;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      background: rgba(12, 14, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.3px; }
+    .wallet {
+      background: var(--panel-2);
+      border: 1px solid rgba(245, 185, 66, 0.35);
+      color: var(--gold);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .container { max-width: 680px; margin: 0 auto; padding: 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .creator { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .handle { font-weight: 700; }
+    .badge { font-size: 0.78rem; color: var(--muted); }
+    .media-box {
+      border-radius: 12px;
+      padding: 28px 18px;
+      text-align: center;
+      background: linear-gradient(135deg, #251b3d, #162a3d);
+      margin: 10px 0 14px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--panel-2);
+      color: var(--text);
+    }
+    button.gift { background: rgba(245, 185, 66, 0.16); color: var(--gold); border: 1px solid rgba(245, 185, 66, 0.35); }
+    .status { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Sosyo</div>
+    <div class="wallet" id="jetonDisplay">🪙 250 Jeton</div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <button class="tab active" data-tab="feed">Akış</button>
+      <button class="tab" data-tab="reels">Reels</button>
+      <button class="tab" data-tab="firebase">Firebase Durumu</button>
+    </div>
+
+    <section id="feedTab"></section>
+    <section id="reelsTab" class="hidden"></section>
+    <section id="firebaseTab" class="hidden">
+      <div class="card">
+        <div class="handle">Firebase Bağlantısı</div>
+        <p class="badge" id="firebaseStatus">Yapılandırma bekleniyor.</p>
+        <button class="btn gift" id="buyJetonBtn">+100 Jeton Ekle (Test)</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    // BURAYA KENDİ FIREBASE AYARLARINIZI YAPIŞTIRIN
+    const firebaseConfig = {
+      apiKey: "FIREBASE_API_KEY",
+      authDomain: "PROJE_ADI.firebaseapp.com",
+      projectId: "PROJE_ADI",
+      storageBucket: "PROJE_ADI.firebasestorage.app",
+      messagingSenderId: "SENDER_ID",
+      appId: "APP_ID"
+    };
+
+    const state = {
+      jeton: 250,
+      posts: [
+        { id: 1, user: "@kerem_ses", tag: "Akış", title: "Yeni üretim notları ve sahne arkası", likes: 42, gifts: 0 },
+        { id: 2, user: "@defne_lens", tag: "Akış", title: "Hafta sonu çekiminden ilk kareler", likes: 89, gifts: 15 }
+      ],
+      reels: [
+        { id: 101, user: "@mert_ritim", tag: "Reels • 0:18", title: "60 saniyede beat kurgusu", likes: 210, gifts: 50 },
+        { id: 102, user: "@selen_art", tag: "Reels • 0:24", title: "Dijital eskiz geçişi", likes: 154, gifts: 25 }
+      ]
+    };
+
+    const jetonDisplay = document.getElementById("jetonDisplay");
+    const feedTab = document.getElementById("feedTab");
+    const reelsTab = document.getElementById("reelsTab");
+    const firebaseTab = document.getElementById("firebaseTab");
+    const firebaseStatus = document.getElementById("firebaseStatus");
+
+    function updateWallet() {
+      jetonDisplay.textContent = `🪙 ${state.jeton} Jeton`;
+    }
+
+    function renderList(target, items, listKey) {
+      target.innerHTML = items.map((item) => `
+        <article class="card">
+          <div class="creator">
+            <span class="handle">${item.user}</span>
+            <span class="badge">${item.tag}</span>
+          </div>
+          <div class="media-box"><strong>${item.title}</strong></div>
+          <div class="actions">
+            <button class="btn" data-action="like" data-list="${listKey}" data-id="${item.id}">♥ ${item.likes}</button>
+            <button class="btn gift" data-action="gift" data-list="${listKey}" data-id="${item.id}">🎁 25 Jeton Gönder</button>
+          </div>
+          <div class="status">Alınan hediye: ${item.gifts} Jeton</div>
+        </article>
+      `).join("");
+    }
+
+    document.addEventListener("click", (e) => {
+      const tabBtn = e.target.closest(".tab");
+      if (tabBtn) {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        tabBtn.classList.add("active");
+        const tab = tabBtn.dataset.tab;
+        feedTab.classList.toggle("hidden", tab !== "feed");
+        reelsTab.classList.toggle("hidden", tab !== "reels");
+        firebaseTab.classList.toggle("hidden", tab !== "firebase");
+        return;
+      }
+
+      const actionBtn = e.target.closest("[data-action]");
+      if (!actionBtn) return;
+      const list = state[actionBtn.dataset.list];
+      const item = list.find((x) => x.id === Number(actionBtn.dataset.id));
+      if (!item) return;
+
+      if (actionBtn.dataset.action === "like") {
+        item.likes += 1;
+      } else if (actionBtn.dataset.action === "gift") {
+        if (state.jeton < 25) {
+          alert("Yeterli Jeton yok.");
+          return;
+        }
+        state.jeton -= 25;
+        item.gifts += 25;
+        updateWallet();
+      }
+      renderList(feedTab, state.posts, "posts");
+      renderList(reelsTab, state.reels, "reels");
+    });
+
+    document.getElementById("buyJetonBtn").addEventListener("click", () => {
+      state.jeton += 100;
+      updateWallet();
+    });
+
+    const isConfigured = !firebaseConfig.apiKey.startsWith("FIREBASE_");
+    firebaseStatus.textContent = isConfigured
+      ? `Bağlantı hazır: ${firebaseConfig.projectId}`
+      : "Henüz varsayılan yer tutucular var. Auth ve Firestore SDK'larını ekleyip firebaseConfig değerlerini girin.";
+
+    updateWallet();
+    renderList(feedTab, state.posts, "posts");
+    renderList(reelsTab, state.reels, "reels");
+  </script>
+</body>
+</html>
